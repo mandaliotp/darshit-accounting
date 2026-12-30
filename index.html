@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antala Darshit — Smart Accounting Tool (AY 2026-27)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card2: #0b1220;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: var(--card2);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 { margin: 0; font-size: 18px; }
+    header .sub { color: var(--muted); font-size: 12px; }
+    .container { max-width: 1280px; margin: 0 auto; padding: 20px; display: grid; gap: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .kpi .label { color: var(--muted); font-size: 12px; }
+    .kpi .val { font-size: 22px; font-weight: 700; margin-top: 4px; }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--card2);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn.primary { background: var(--accent); color: #062033; border-color: var(--accent); }
+    .btn.ok { background: var(--ok); color: #052e16; border-color: var(--ok); }
+    .btn.warn { background: var(--warn); color: #2b1800; border-color: var(--warn); }
+    .btn.bad { background: var(--bad); color: #fff; border-color: var(--bad); }
+    input, select, textarea {
+      width: 100%;
+      background: var(--card2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 13px;
+    }
+    textarea { min-height: 76px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .preview-box {
+      background: var(--card2);
+      border: 1px dashed var(--accent);
+      border-radius: 10px;
+      padding: 14px;
+      margin-top: 10px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #0ea5e933;
+      color: #7dd3fc;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: left; }
+    th { color: var(--muted); position: sticky; top: 0; background: var(--card); }
+    .table-wrap { max-height: 360px; overflow: auto; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .tab.active { background: var(--accent); color: #062033; border-color: var(--accent); }
+    .muted { color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Antala Darshit — Smart Accounting Tool (AY 2026-27)</h1>
+      <div class="sub">Axis Bank 924010052794614 | Opening Cash ₹0, Bank ₹38,728.67 | LocalStorage + JSON + Excel Export</div>
+    </div>
+    <div class="row">
+      <button class="btn" onclick="exportJSON()">JSON Backup</button>
+      <label class="btn" style="margin:0">
+        Import JSON <input type="file" accept=".json" style="display:none" onchange="importJSON(event)" />
+      </label>
+      <button class="btn primary" onclick="exportWorkbookXML()">Export Excel (.xls)</button>
+      <button class="btn bad" onclick="resetAll()">Reset</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="grid-3">
+      <div class="card kpi">
+        <div class="label">Axis Bank Balance (Live)</div>
+        <div class="val" id="kpiBank">₹38,728.67</div>
+      </div>
+      <div class="card kpi">
+        <div class="label">Cash in Hand (Opening ₹0)</div>
+        <div class="val" id="kpiCash">₹0.00</div>
+      </div>
+      <div class="card kpi">
+        <div class="label">Queue Pending / Saved Entries</div>
+        <div class="val" id="kpiQueue">0 / 0</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3 style="margin-top:0">1. Statement Upload / Merge (CSV or Paste)</h3>
+        <div class="row" style="margin-bottom:10px">
+          <input type="file" accept=".csv,.txt" onchange="handleStatementFile(event)" />
+        </div>
+        <textarea id="stmtPaste" placeholder="CSV lines paste karo (Date, Particulars, Debit, Credit) — jem ke: 23-04-2026, CHAVADA SUDHIRKUMAR, 4500, 0"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button class="btn primary" onclick="parsePastedStatement()">Add & Merge Statement</button>
+          <span class="muted" id="mergeStatus"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">2. Situation Coach (Preview → Approve)</h3>
+        <div class="muted" id="queueInfo">No pending entry in queue. Add statement or type manual entry below.</div>
+        <div class="grid-2" style="margin-top:8px">
+          <input id="mDate" value="29-12-2026" placeholder="Date (DD-MM-YYYY)" />
+          <select id="mDir">
+            <option value="DR">Debit / Javak (DR)</option>
+            <option value="CR">Credit / Jamak (CR)</option>
+          </select>
+          <input id="mAmt" type="number" step="0.01" placeholder="Amount (₹)" />
+          <input id="mParty" placeholder="Party / Particulars" />
+        </div>
+        <input id="mSituation" style="margin-top:8px" placeholder="Situation lakho (500 uchina apya, uchina pacha madya, audit 14 case, non-audit, keyur bhai, papa, recharge)" />
+        <div class="row" style="margin-top:8px">
+          <button class="btn warn" onclick="buildPreview()">Preview Entry</button>
+          <button class="btn" onclick="skipEntry()">Skip</button>
+        </div>
+
+        <div class="preview-box" id="previewBox" style="display:none">
+          <div class="row" style="justify-content:space-between">
+            <strong>Journal Preview</strong>
+            <span class="badge" id="pLedger"></span>
+          </div>
+          <div id="pDetails" style="margin:8px 0; font-size:13px;"></div>
+          <div class="row">
+            <button class="btn ok" onclick="approvePreview()">Approve & Save</button>
+            <button class="btn bad" onclick="cancelPreview()">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="tabs">
+        <button class="btn tab active" onclick="switchTab('ledger', this)">Full_Bank_Ledger</button>
+        <button class="btn tab" onclick="switchTab('summary', this)">Category_Summary</button>
+        <button class="btn tab" onclick="switchTab('subledgers', this)">Sub-Ledgers (L_*)</button>
+        <button class="btn tab" onclick="switchTab('bs', this)">BS & P&L</button>
+      </div>
+      <div id="tabContent" class="table-wrap"></div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'darshit_accounting_v4_state';
+    const OPENING_BANK = 38728.67;
+    const OPENING_CASH = 0.0;
+
+    let state = {
+      queue: [],
+      entries: [],
+      subLedgers: {},
+      currentPreview: null
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) state = JSON.parse(raw);
+      } catch (e) {}
+      renderAll();
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+    }
+
+    function resetAll() {
+      if (!confirm('Badho saved data clear karvo che?')) return;
+      state = { queue: [], entries: [], subLedgers: {}, currentPreview: null };
+      localStorage.removeItem(STORAGE_KEY);
+      renderAll();
+      loadNextFromQueue();
+    }
+
+    function inferRule(situation, party, dir, amount) {
+      const s = (situation + ' ' + party).toLowerCase();
+      const amt = Number(amount || 0);
+
+      if (s.includes('pacha') || s.includes('recovery') || s.includes('return') || s.includes('madya')) {
+        if (s.includes('keyur')) {
+          return { category: 'Uchina / Keyur Bhai', sheet: 'L_Keyur_Bhai', cashDelta: 0, debitAcct: 'Axis Bank', creditAcct: 'Keyur Bhai (Uchina)', note: 'Uchina recovered from Keyur bhai' };
+        }
+        return { category: 'Uchina Recovery', sheet: 'L_Uchina_Recovery', cashDelta: 0, debitAcct: 'Axis Bank', creditAcct: 'Uchina Receivable', note: 'Uchina amount recovered' };
+      }
+
+      if (s.includes('uchina') || s.includes('udhar') || s.includes('loan')) {
+        if (s.includes('keyur')) {
+          return { category: 'Uchina / Keyur Bhai', sheet: 'L_Keyur_Bhai', cashDelta: 0, debitAcct: 'Keyur Bhai (Uchina)', creditAcct: 'Axis Bank', note: 'Uchina lent to Keyur bhai' };
+        }
+        return { category: 'Uchina / Loan (Receivable)', sheet: 'L_Uchina_Recv', cashDelta: 0, debitAcct: 'Uchina Receivable', creditAcct: 'Axis Bank', note: 'Uchina lent (Asset / Receivable)' };
+      }
+
+      if (s.includes('audit') && !s.includes('non-audit') && !s.includes('non audit')) {
+        const cases = Math.max(1, Math.round(amt / 3500) || 1);
+        const exp = Math.min(amt, cases * 3500);
+        const net = Math.max(0, amt - exp);
+        const share25 = +(net * 0.25).toFixed(2);
+        const share75 = +(net * 0.75).toFixed(2);
+        return {
+          category: 'Audit Fees (14 Cases)',
+          sheet: 'L_Audit_14Cases',
+          cashDelta: 0,
+          debitAcct: 'Axis Bank',
+          creditAcct: `Audit Exp ₹${exp} + 25% Own ₹${share25} + 75% DDCLLP ₹${share75}`,
+          note: `Audit split (${cases} case rule): Exp ₹${exp}, Own 25% ₹${share25}, DDCLLP 75% ₹${share75}`
+        };
+      }
+
+      if (s.includes('non-audit') || s.includes('non audit')) {
+        const share25 = +(amt * 0.25).toFixed(2);
+        const share75 = +(amt * 0.75).toFixed(2);
+        return {
+          category: 'Non-Audit Fees (25%/75%)',
+          sheet: 'L_Non_Audit',
+          cashDelta: 0,
+          debitAcct: 'Axis Bank',
+          creditAcct: `25% Own ₹${share25} + 75% DDCLLP ₹${share75}`,
+          note: `Non-Audit split: Own 25% ₹${share25}, DDCLLP 75% ₹${share75}`
+        };
+      }
+
+      if (s.includes('cash') && s.includes('online')) {
+        return {
+          category: 'Cash-to-Online',
+          sheet: 'L_Cash_to_Online',
+          cashDelta: dir === 'DR' ? amt : -amt,
+          debitAcct: dir === 'DR' ? 'Cash Account' : 'Axis Bank',
+          creditAcct: dir === 'DR' ? 'Axis Bank' : 'Cash Account',
+          note: 'Cash-to-online conversion'
+        };
+      }
+
+      if (s.includes('papa') || s.includes('family') || s.includes('antala')) {
+        return {
+          category: 'Family / Papa Reimbursement',
+          sheet: 'L_Family_Papa',
+          cashDelta: 0,
+          debitAcct: dir === 'DR' ? 'Family / Papa' : 'Axis Bank',
+          creditAcct: dir === 'DR' ? 'Axis Bank' : 'Family / Papa',
+          note: 'Family / Papa settlement'
+        };
+      }
+
+      if (s.includes('recharge') || s.includes('jio') || s.includes('vodafone') || s.includes('vi')) {
+        return {
+          category: 'Mobile / Recharge Expense',
+          sheet: 'L_Mobile_Recharge',
+          cashDelta: 0,
+          debitAcct: 'Mobile / Recharge Expense',
+          creditAcct: 'Axis Bank',
+          note: 'Mobile recharge'
+        };
+      }
+
+      if (dir === 'CR') {
+        return { category: 'Other Credit (Review)', sheet: 'L_Other_Credit', cashDelta: 0, debitAcct: 'Axis Bank', creditAcct: 'Review Credit', note: 'Needs confirmation' };
+      }
+      return { category: 'Personal Expense', sheet: 'L_Personal_Exp', cashDelta: 0, debitAcct: 'Personal Expense', creditAcct: 'Axis Bank', note: 'Personal expense' };
+    }
+
+    function buildPreview() {
+      const date = document.getElementById('mDate').value.trim() || '29-12-2026';
+      const dir = document.getElementById('mDir').value;
+      const amt = parseFloat(document.getElementById('mAmt').value || '0');
+      const party = document.getElementById('mParty').value.trim() || 'Manual Entry';
+      const sit = document.getElementById('mSituation').value.trim();
+      if (!amt || amt <= 0) { alert('Amount (₹) nakho.'); return; }
+
+      const rule = inferRule(sit, party, dir, amt);
+      state.currentPreview = {
+        date,
+        dir,
+        debit: dir === 'DR' ? amt : 0,
+        credit: dir === 'CR' ? amt : 0,
+        party,
+        situation: sit,
+        ...rule
+      };
+
+      document.getElementById('pLedger').textContent = rule.sheet;
+      document.getElementById('pDetails').innerHTML = `
+        <div><strong>Date:</strong> ${date} | <strong>Amount:</strong> ₹${amt.toFixed(2)}</div>
+        <div><strong>Debit (Udhar):</strong> ${rule.debitAcct} &nbsp;|&nbsp; <strong>Credit (Jama):</strong> ${rule.creditAcct}</div>
+        <div><strong>Category:</strong> ${rule.category} — <span class="muted">${rule.note}</span></div>
+      `;
+      document.getElementById('previewBox').style.display = 'block';
+    }
+
+    function cancelPreview() {
+      state.currentPreview = null;
+      document.getElementById('previewBox').style.display = 'none';
+    }
+
+    function approvePreview() {
+      const p = state.currentPreview;
+      if (!p) return;
+      state.entries.push(p);
+      if (!state.subLedgers[p.sheet]) state.subLedgers[p.sheet] = [];
+      state.subLedgers[p.sheet].push(p);
+
+      if (state.queue.length > 0) state.queue.shift();
+      state.currentPreview = null;
+      document.getElementById('previewBox').style.display = 'none';
+      document.getElementById('mAmt').value = '';
+      document.getElementById('mParty').value = '';
+      document.getElementById('mSituation').value = '';
+      saveState();
+      loadNextFromQueue();
+    }
+
+    function skipEntry() {
+      if (state.queue.length > 0) {
+        const item = state.queue.shift();
+        state.queue.push(item);
+        saveState();
+        loadNextFromQueue();
+      }
+    }
+
+    function loadNextFromQueue() {
+      const info = document.getElementById('queueInfo');
+      if (state.queue.length === 0) {
+        info.textContent = 'Queue empty. Statement upload karo athva manual situation lakho.';
+        return;
+      }
+      const next = state.queue[0];
+      info.textContent = `Queue ma ${state.queue.length} entry baki. Next: ${next.date} | ${next.party} | ${next.debit ? 'DR ₹'+next.debit : 'CR ₹'+next.credit}`;
+      document.getElementById('mDate').value = next.date;
+      document.getElementById('mDir').value = next.debit > 0 ? 'DR' : 'CR';
+      document.getElementById('mAmt').value = next.debit > 0 ? next.debit : next.credit;
+      document.getElementById('mParty').value = next.party;
+    }
+
+    function parseLines(text) {
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const existingKeys = new Set([
+        ...state.entries.map(e => `${e.date}|${e.party}|${e.debit}|${e.credit}`),
+        ...state.queue.map(e => `${e.date}|${e.party}|${e.debit}|${e.credit}`)
+      ]);
+      let added = 0, dupes = 0;
+      for (const line of lines) {
+        const parts = line.split(',').map(s => s.trim());
+        if (parts.length < 3) continue;
+        const date = parts[0];
+        const party = parts[1];
+        const debit = parseFloat(parts[2] || '0') || 0;
+        const credit = parseFloat(parts[3] || '0') || 0;
+        if (!debit && !credit) continue;
+        const key = `${date}|${party}|${debit}|${credit}`;
+        if (existingKeys.has(key)) { dupes++; continue; }
+        existingKeys.add(key);
+        state.queue.push({ date, party, debit, credit });
+        added++;
+      }
+      document.getElementById('mergeStatus').textContent = `Added: ${added}, Duplicates skipped: ${dupes}`;
+      saveState();
+      loadNextFromQueue();
+    }
+
+    function parsePastedStatement() {
+      parseLines(document.getElementById('stmtPaste').value);
+    }
+
+    function handleStatementFile(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => parseLines(e.target.result);
+      reader.readAsText(file);
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Antala_Darshit_Accounting_Backup.json';
+      a.click();
+    }
+
+    function importJSON(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          state = JSON.parse(e.target.result);
+          saveState();
+          loadNextFromQueue();
+        } catch (err) { alert('Invalid JSON'); }
+      };
+      reader.readAsText(file);
+    }
+
+    function exportWorkbookXML() {
+      const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      let rows = `<Row><Cell><Data ss:Type="String">Sr</Data></Cell><Cell><Data ss:Type="String">Date</Data></Cell><Cell><Data ss:Type="String">Particulars</Data></Cell><Cell><Data ss:Type="String">Category</Data></Cell><Cell><Data ss:Type="String">Debit</Data></Cell><Cell><Data ss:Type="String">Credit</Data></Cell><Cell><Data ss:Type="String">Ledger</Data></Cell><Cell><Data ss:Type="String">Remarks</Data></Cell></Row>`;
+      state.entries.forEach((e, i) => {
+        rows += `<Row><Cell><Data ss:Type="Number">${i+1}</Data></Cell><Cell><Data ss:Type="String">${esc(e.date)}</Data></Cell><Cell><Data ss:Type="String">${esc(e.party)}</Data></Cell><Cell><Data ss:Type="String">${esc(e.category)}</Data></Cell><Cell><Data ss:Type="Number">${e.debit||0}</Data></Cell><Cell><Data ss:Type="Number">${e.credit||0}</Data></Cell><Cell><Data ss:Type="String">${esc(e.sheet)}</Data></Cell><Cell><Data ss:Type="String">${esc(e.note)}</Data></Cell></Row>`;
+      });
+      const xml = `<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Full_Bank_Ledger"><Table>${rows}</Table></Worksheet></Workbook>`;
+      const blob = new Blob([xml], { type: 'application/vnd.ms-excel' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Antala_Darshit_Accounting_AY_26_27-v4-export.xls';
+      a.click();
+    }
+
+    let currentTab = 'ledger';
+    function switchTab(tab, el) {
+      currentTab = tab;
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      if (el) el.classList.add('active');
+      renderTab();
+    }
+
+    function computeTotals() {
+      let bank = OPENING_BANK;
+      let cash = OPENING_CASH;
+      let totalDr = 0, totalCr = 0;
+      const byCat = {};
+      for (const e of state.entries) {
+        const dr = Number(e.debit || 0);
+        const cr = Number(e.credit || 0);
+        totalDr += dr;
+        totalCr += cr;
+        bank += cr - dr;
+        cash += Number(e.cashDelta || 0);
+        if (!byCat[e.category]) byCat[e.category] = { count: 0, dr: 0, cr: 0, sheet: e.sheet };
+        byCat[e.category].count++;
+        byCat[e.category].dr += dr;
+        byCat[e.category].cr += cr;
+      }
+      return { bank, cash, totalDr, totalCr, byCat };
+    }
+
+    function renderTab() {
+      const { bank, cash, totalDr, totalCr, byCat } = computeTotals();
+      const wrap = document.getElementById('tabContent');
+
+      if (currentTab === 'ledger') {
+        let html = `<table><thead><tr><th>#</th><th>Date</th><th>Particulars</th><th>Category</th><th>Debit</th><th>Credit</th><th>Sheet</th></tr></thead><tbody>`;
+        state.entries.forEach((e, i) => {
+          html += `<tr><td>${i+1}</td><td>${e.date}</td><td>${e.party}</td><td>${e.category}</td><td>${e.debit||0}</td><td>${e.credit||0}</td><td>${e.sheet}</td></tr>`;
+        });
+        html += `</tbody></table>`;
+        wrap.innerHTML = html;
+      } else if (currentTab === 'summary') {
+        let html = `<table><thead><tr><th>Category</th><th>Entries</th><th>Debit</th><th>Credit</th><th>Net</th><th>Sheet</th></tr></thead><tbody>`;
+        Object.entries(byCat).forEach(([k, v]) => {
+          html += `<tr><td>${k}</td><td>${v.count}</td><td>${v.dr.toFixed(2)}</td><td>${v.cr.toFixed(2)}</td><td>${(v.cr-v.dr).toFixed(2)}</td><td>${v.sheet}</td></tr>`;
+        });
+        html += `</tbody></table>`;
+        wrap.innerHTML = html;
+      } else if (currentTab === 'subledgers') {
+        const sheets = Object.keys(state.subLedgers);
+        if (!sheets.length) { wrap.innerHTML = '<p class="muted">No sub-ledger entries yet.</p>'; return; }
+        let html = '';
+        sheets.forEach(s => {
+          html += `<h4>${s}</h4><table><thead><tr><th>Date</th><th>Particulars</th><th>Debit</th><th>Credit</th><th>Note</th></tr></thead><tbody>`;
+          state.subLedgers[s].forEach(e => {
+            html += `<tr><td>${e.date}</td><td>${e.party}</td><td>${e.debit||0}</td><td>${e.credit||0}</td><td>${e.note||''}</td></tr>`;
+          });
+          html += `</tbody></table><br/>`;
+        });
+        wrap.innerHTML = html;
+      } else {
+        wrap.innerHTML = `
+          <div class="grid-2">
+            <div class="card">
+              <h4>Profit & Loss (Summary)</h4>
+              <div>Total Credits: ₹${totalCr.toFixed(2)}</div>
+              <div>Total Debits: ₹${totalDr.toFixed(2)}</div>
+              <div>Net Surplus: ₹${(totalCr - totalDr).toFixed(2)}</div>
+            </div>
+            <div class="card">
+              <h4>Balance Sheet (Summary)</h4>
+              <div>Opening Capital (Bank): ₹${OPENING_BANK.toFixed(2)}</div>
+              <div>Axis Bank Closing: ₹${bank.toFixed(2)}</div>
+              <div>Cash in Hand: ₹${cash.toFixed(2)}</div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function renderAll() {
+      const { bank, cash } = computeTotals();
+      document.getElementById('kpiBank').textContent = '₹' + bank.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+      document.getElementById('kpiCash').textContent = '₹' + cash.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+      document.getElementById('kpiQueue').textContent = `${state.queue.length} / ${state.entries.length}`;
+      renderTab();
+    }
+
+    loadState();
+    loadNextFromQueue();
+  </script>
+</body>
+</html>
